@@ -10,14 +10,24 @@
 株探は WebFetch では 403 になる。Claude のブラウザペインで `https://kabutan.jp/warning/?mode=9_1` を開き、javascript_tool で次を実行する。
 
 ```js
-async function doc(u){const h=await (await fetch(u)).text();return new DOMParser().parseFromString(h,'text/html');}
-async function grab(url){const d=await doc(url);const t=d.querySelector('table.stock_table');if(!t)return[];return [...t.querySelectorAll('tr')].slice(1).map(r=>[...r.children].map(x=>x.innerText.trim())).filter(c=>c.length>5);}
-async function all(m,max){let rows=[];for(let p=1;p<=max;p++){const g=await grab(`/warning/?mode=${m}&market=0&capitalization=-1&dispmode=normal&stc=&stm=0&page=${p}`);rows.push(...g);if(g.length<15)break;}return rows;}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function doc(u){for(let k=0;k<3;k++){try{const h=await (await fetch(u)).text();return new DOMParser().parseFromString(h,'text/html');}catch(e){await sleep(1500);}}return null;}
+async function grab(url){const d=await doc(url);if(!d)return[];const t=d.querySelector('table.stock_table');if(!t)return[];return [...t.querySelectorAll('tr')].slice(1).map(r=>[...r.children].map(x=>x.innerText.trim().replace(/\s+/g,' '))).filter(c=>c.length>5);}
+async function all(m,max,mk=0){let rows=[];for(let p=1;p<=max;p++){const g=await grab(`/warning/?mode=${m}&market=${mk}&capitalization=-1&dispmode=normal&stc=&stm=0&page=${p}`);rows.push(...g);await sleep(300);if(g.length<15)break;}return rows;}
+const pick=(r,ix)=>ix.map(i=>r[i]??'').join('|');
+const STD=[0,1,2,5,7,8,9,10,11,12];
 const sec=await all('9_1',3), up=await all('2_1',7), dn=await all('2_2',7), hi=await all('3_3',20);
-const f=r=>[r[0],r[1],r[2],r[5],r[7],r[8],r[9],r[10],r[11],r[12]].join('|');
-'SEC\n'+sec.map(r=>r.join('|')).join('\n')+'\nUP\n'+up.slice(0,100).map(f).join('\n')+'\nDOWN\n'+dn.slice(0,100).map(f).join('\n')+'\nHIGH\n'+hi.filter(r=>r[2]!='東Ｅ').map(f).join('\n')
+let out='SEC\n'+sec.map(r=>r.join('|')).join('\n')+'\nUP\n'+up.slice(0,100).map(r=>pick(r,STD)).join('\n')+'\nDOWN\n'+dn.slice(0,100).map(r=>pick(r,STD)).join('\n')+'\nHIGH\n'+hi.filter(r=>r[2]!='東Ｅ').map(r=>pick(r,STD)).join('\n');
+// 追加ランキング（2026-12-06〜）：見出しは英大文字だけにする（テンプレートが /^[A-Z]+$/ で区切るため）
+const EXTRA=[['ACT','2_9',2,STD],['KIYO','8_1',2,STD],['SH','3_1',4,STD],['SL','3_2',4,STD],['GC','6_1',12,STD,1],['MAU','6_3',12,STD,1],['MAD','6_4',12,STD,1],['MGN','7_2',2,STD],['KESSAN','4_3',10,[0,1,2,5,7,8,4]],['YOTEI','5_1',10,[0,1,2,5,7,8,9]]];
+for(const [k,m,mx,ix,mk] of EXTRA){const rows=await all(m,mx,mk||0);out+='\n'+k+(rows.length?'\n'+rows.map(r=>pick(r,ix)).join('\n'):'');}
+window.__data=out; out.length
 ```
-結果をそのまま `daily/D/data.txt` に保存する。ページの日付表示（「2026年10月07日」）が作業日と一致することを確認する。
+`window.__data` を数回に分けて読み出し（`window.__data.slice(0,7700)` など）、そのまま `daily/D/data.txt` に保存する（空行は入れない）。読み出した内容の SHA-256 をページ内と手元で比べ、一致を確認する。ページの日付表示（「2026年10月07日」）が作業日と一致することを確認する。
+
+data.txt の節：SEC（業種別）、UP・DOWN（値上がり・値下がり率100）、HIGH（年初来高値、東Ｅ除く）、ACT（活況）、KIYO（日経平均寄与度）、SH・SL（ストップ高・安）、GC（5日・25日ゴールデンクロス）、MAU・MAD（25日線の上抜け・下抜け）。この3つはプライムだけ（market=1）、MGN（信用買い残の増加）、KESSAN（引け後の決算・業績修正。7列目が決算のポイント）、YOTEI（次の営業日の決算予定。5列目が決算期）。テンプレートは、節があればランキングのタブと「決算」パネルを自動で出す（古い日付は従来どおり4表）。
+
+ウォッチ銘柄はリポジトリ直下の `watchlist.json` に書く（`{"stocks":[{"code":"8306","name":"三菱ＵＦＪ","memo":"保有"}]}`）。デイリーボードでは★が付き、「ウォッチ銘柄」パネルに今日出たランキングが表示される。持ち株を入れ替えたらここも直す。
 
 指数・持ち株・ニュースも同じ方法で取る。
 - 指数：`/stock/?code=0000`（日経平均）、`0010`（TOPIX）、`0012`（グロース250）、`0950`（ドル円）の `#stockinfo_i1`
