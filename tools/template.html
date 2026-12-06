@@ -80,7 +80,9 @@ td.l,th.l{text-align:left}
 td.num{font-family:var(--f-num);font-variant-numeric:tabular-nums}
 tr.both td:first-child{box-shadow:inset 3px 0 0 var(--up)}
 .chip{display:inline-block;font-size:.68rem;padding:0 6px;border-radius:4px;margin-left:4px;vertical-align:1px}
-.chip.h{background:var(--up-soft);color:var(--up)} .chip.s{background:var(--accent-soft);color:var(--accent)} .chip.e{background:var(--line);color:var(--muted)}
+.chip.h{background:var(--up-soft);color:var(--up)} .chip.s{background:var(--accent-soft);color:var(--accent)} .chip.e{background:var(--line);color:var(--muted)} .chip.w{background:var(--warn-soft);color:var(--warn)}
+td a{color:inherit;text-decoration:none;border-bottom:1px dotted var(--muted)} td a:hover{color:var(--accent)}
+tr.watch td{background:var(--warn-soft)}
 .xlist{display:grid;gap:10px}
 .xitem{border-left:3px solid var(--accent);padding:2px 0 2px 10px}
 .xitem .who{font-size:.78rem;color:var(--muted)}
@@ -107,13 +109,24 @@ __MID__
   <div class="sec" id="sec" style="margin-top:10px"></div>
 </section>
 
+<div class="grid2" id="extra2" hidden>
+<section class="panel" id="watchp" hidden>
+  <h2>ウォッチ銘柄 <span class="tag">WATCH</span></h2>
+  <p class="note">watchlist.json に登録した銘柄が、今日のどのランキングに出たか。</p>
+  <div class="tbl" style="max-height:none"><table style="min-width:0"><thead><tr><th class="l">コード</th><th class="l">銘柄</th><th class="l">メモ</th><th class="l">今日出たランキング</th></tr></thead><tbody id="wb"></tbody></table></div>
+</section>
+<section class="panel" id="kessanp" hidden>
+  <h2>決算 <span class="tag">EARNINGS</span></h2>
+  <h3 style="margin-top:8px">引け後に決算・業績修正を出した銘柄</h3>
+  <div class="tbl" style="max-height:360px"><table style="min-width:0"><thead><tr><th class="l">コード</th><th class="l">銘柄</th><th>株価</th><th>騰落率</th><th class="l">決算のポイント</th></tr></thead><tbody id="kb"></tbody></table></div>
+  <h3 style="margin-top:12px">次の営業日の決算発表予定</h3>
+  <p id="yb" style="margin:4px 0 0;font-size:.85rem"></p>
+</section>
+</div>
+
 <section class="panel">
   <h2>ランキング <span class="tag">株探 __SHORTDATE__ 大引け</span></h2>
-  <div class="tabs" role="group" aria-label="ランキング切替">
-    <button id="t-up" aria-pressed="true" data-k="UP">値上がり率 100</button>
-    <button id="t-hi" aria-pressed="false" data-k="HIGH">年初来高値更新</button>
-    <button id="t-dn" aria-pressed="false" data-k="DOWN">値下がり率 100</button>
-  </div>
+  <div class="tabs" role="group" aria-label="ランキング切替" id="tabs"></div>
   <div class="filters">
     <label for="f-mkt">市場</label>
     <select id="f-mkt"><option value="">すべて</option><option>東Ｐ</option><option>東Ｓ</option><option>東Ｇ</option><option value="E">ETF/ETNを除く</option></select>
@@ -121,8 +134,8 @@ __MID__
     <span id="f-count"></span>
   </div>
   <p class="note" id="t-note"></p>
-  <div class="tbl"><table><thead><tr><th class="l">#</th><th class="l">コード</th><th class="l">銘柄</th><th class="l">市場</th><th>株価</th><th>前日比</th><th>騰落率</th><th>出来高</th><th>PER</th><th>PBR</th><th>利回り</th></tr></thead><tbody id="tb"></tbody></table></div>
-  <p class="note" style="margin-top:6px">赤い縦線＝値上がり率上位かつ年初来高値更新（新高値ブレイク候補）。<span class="chip s">S</span>＝サイバーセキュリティ関連。</p>
+  <div class="tbl"><table><thead><tr><th class="l">#</th><th class="l">コード</th><th class="l">銘柄</th><th class="l">市場</th><th>株価</th><th>前日比</th><th>騰落率</th><th id="h7">出来高</th><th id="h8">PER</th><th id="h9">PBR</th><th id="h10">利回り</th></tr></thead><tbody id="tb"></tbody></table></div>
+  <p class="note" style="margin-top:6px">赤い縦線＝値上がり率上位かつ年初来高値更新（新高値ブレイク候補）。<span class="chip s">S</span>＝サイバーセキュリティ関連。<span class="chip w">★</span>＝ウォッチ銘柄。銘柄名を押すと株探の銘柄ページが開きます。</p>
 </section>
 
 <p class="note">データ：株探 株価注意報（値上がり率・値下がり率・年初来高値更新・業種別騰落）、個別銘柄ページ、市況記事「日経平均 大引け」「明日の株式相場に向けて」「TOPIX改革第2弾」特集、伊藤智洋「短期シナリオ」。移動平均は株探の日足終値から単純平均で算出。株探の「年初来高値」は52週高値とは厳密には異なります。本ページは情報整理であり、売買を推奨するものではありません。</p>
@@ -140,18 +153,46 @@ const isETF=m=>/Ｅ|EN/.test(m);
 (function(){const el=document.getElementById('sec');const rows=S.SEC.map(r=>({n:r[1],p:pn(r[7])}));const mx=Math.max(...rows.map(r=>Math.abs(r.p)));
 el.innerHTML=rows.map(r=>{const w=Math.abs(r.p)/mx*50;const pos=r.p>=0;return `<div class="r"><span>${r.n}</span><span class="bar"><i style="${pos?`left:50%;width:${w}%;background:var(--up)`:`right:50%;width:${w}%;background:var(--down)`}"></i></span><span class="num ${pos?'up':'down'}">${pos?'+':''}${r.p.toFixed(2)}%</span></div>`}).join('');})();
 // tables
-const NOTES={UP:'全市場の値上がり率上位100（ETF含む）。',HIGH:'本日年初来高値を更新した個別株・ETN（ETFを除く）を騰落率順に表示。',DOWN:'全市場の値下がり率上位100（ETF含む）。'};
+const WATCH=(()=>{try{return __WATCH__}catch(e){return []}})();
+const WSET=new Map((Array.isArray(WATCH)?WATCH:[]).map(w=>[String(w.code),w]));
+const STDH=['出来高','PER','PBR','利回り'];
+const TABS=[
+ {k:'UP',label:'値上がり率',note:'全市場の値上がり率上位100（ETF含む）。',h:STDH},
+ {k:'HIGH',label:'年初来高値更新',note:'本日年初来高値を更新した個別株・ETN（ETFを除く）を騰落率順に表示。',h:STDH,sort:1},
+ {k:'DOWN',label:'値下がり率',note:'全市場の値下がり率上位100（ETF含む）。',h:STDH},
+ {k:'ACT',label:'活況',note:'約定回数の多い順（株探「本日の活況銘柄」）。',h:['約定回数','PER','PBR','利回り']},
+ {k:'KIYO',label:'日経平均寄与度',note:'日経平均への寄与度（円）。',h:['寄与度(円)','PER','PBR','利回り']},
+ {k:'SH',label:'ストップ高',note:'本日ストップ高の銘柄。',h:['','PER','PBR','利回り'],sort:1},
+ {k:'SL',label:'ストップ安',note:'本日ストップ安の銘柄。',h:['','PER','PBR','利回り']},
+ {k:'GC',label:'ゴールデンクロス',note:'プライムで5日線が25日線を上抜いた銘柄（コード順）。',h:['5日線','25日線','PER','PBR']},
+ {k:'MAU',label:'25日線上抜け',note:'プライムで株価が25日線を上抜いた銘柄（コード順）。',h:['25日線','PER','PBR','利回り']},
+ {k:'MAD',label:'25日線下抜け',note:'プライムで株価が25日線を下抜いた銘柄（コード順）。',h:['25日線','PER','PBR','利回り']},
+ {k:'MGN',label:'信用買い残増',note:'信用買い残の増加ランキング（週次）。',h:['出来高','信用倍率','買い残','前週比']}
+].filter(t=>S[t.k]&&(S[t.k].length||t.k==='SL'||t.k==='SH'));
+const IN=code=>TABS.filter(t=>S[t.k].some(r=>r[0]===code)).map(t=>t.label);
+const link=(code,txt)=>`<a href="https://kabutan.jp/stock/?code=${encodeURIComponent(code)}" target="_blank" rel="noopener">${txt}</a>`;
 let mode='UP';
-function render(){const m=document.getElementById('f-mkt').value,q=document.getElementById('f-q').value.trim();
-let rows=S[mode].slice();if(mode==='HIGH')rows.sort((a,b)=>pn(b[5])-pn(a[5]));
+document.getElementById('tabs').innerHTML=TABS.map(t=>`<button aria-pressed="${t.k===mode}" data-k="${t.k}">${t.label} <span class="num" style="opacity:.7">${S[t.k].length}</span></button>`).join('');
+function render(){const t=TABS.find(x=>x.k===mode);const m=document.getElementById('f-mkt').value,q=document.getElementById('f-q').value.trim();
+let rows=S[mode].slice();if(t.sort)rows.sort((a,b)=>pn(b[5])-pn(a[5]));
 rows=rows.filter(r=>(!m||(m==='E'?!isETF(r[2]):r[2]===m))&&(!q||r[0].includes(q)||r[1].includes(q)));
-document.getElementById('f-count').textContent=rows.length+'件';document.getElementById('t-note').textContent=NOTES[mode];
-document.getElementById('tb').innerHTML=rows.map((r,i)=>{const p=pn(r[5]);const both=UPSET.has(r[0])&&HIGHSET.has(r[0]);
-const chips=(mode!=='HIGH'&&HIGHSET.has(r[0])?'<span class="chip h">高値</span>':'')+(SEC_THEME.has(r[0])?'<span class="chip s">S</span>':'')+(isETF(r[2])?'<span class="chip e">ETF</span>':'');
-return `<tr class="${both?'both':''}"><td class="l num">${i+1}</td><td class="l num">${r[0]}</td><td class="l">${r[1]}${chips}</td><td class="l">${r[2]}</td><td class="num">${r[3]}</td><td class="num ${p>=0?'up':'down'}">${r[4]}</td><td class="num ${p>=0?'up':'down'}">${r[5]}</td><td class="num">${r[6]||'－'}</td><td class="num">${r[7]}</td><td class="num">${r[8]}</td><td class="num">${r[9]}</td></tr>`}).join('');}
-document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',()=>{mode=b.dataset.k;document.querySelectorAll('.tabs button').forEach(x=>x.setAttribute('aria-pressed',x===b));render();}));
+t.h.forEach((h,i)=>document.getElementById('h'+(7+i)).textContent=h);
+document.getElementById('f-count').textContent=rows.length+'件';document.getElementById('t-note').textContent=t.note;
+document.getElementById('tb').innerHTML=rows.length?rows.map((r,i)=>{const p=pn(r[5]);const both=UPSET.has(r[0])&&HIGHSET.has(r[0]);const w=WSET.has(r[0]);
+const chips=(w?'<span class="chip w">★</span>':'')+(mode!=='HIGH'&&HIGHSET.has(r[0])?'<span class="chip h">高値</span>':'')+(SEC_THEME.has(r[0])?'<span class="chip s">S</span>':'')+(isETF(r[2])?'<span class="chip e">ETF</span>':'');
+return `<tr class="${both?'both':''}${w?' watch':''}"><td class="l num">${i+1}</td><td class="l num">${link(r[0],r[0])}</td><td class="l">${link(r[0],r[1])}${chips}</td><td class="l">${r[2]}</td><td class="num">${r[3]}</td><td class="num ${p>=0?'up':'down'}">${r[4]}</td><td class="num ${p>=0?'up':'down'}">${r[5]}</td><td class="num">${r[6]||'－'}</td><td class="num">${r[7]||'－'}</td><td class="num">${r[8]||'－'}</td><td class="num">${r[9]||'－'}</td></tr>`}).join(''):'<tr><td class="l" colspan="11">該当なし</td></tr>';}
+document.getElementById('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;mode=b.dataset.k;document.querySelectorAll('#tabs button').forEach(x=>x.setAttribute('aria-pressed',x===b));render();});
 document.getElementById('f-mkt').addEventListener('change',render);document.getElementById('f-q').addEventListener('input',render);
 render();
+// watch + earnings
+(function(){let any=false;
+if(WSET.size){any=true;document.getElementById('watchp').hidden=false;
+document.getElementById('wb').innerHTML=[...WSET.values()].map(w=>{const c=String(w.code);const hits=IN(c);let nm=w.name||'';for(const t of TABS){const r=S[t.k].find(r=>r[0]===c);if(r){nm=r[1];break;}}
+return `<tr><td class="l num">${link(c,c)}</td><td class="l">${link(c,nm||c)}</td><td class="l">${w.memo||''}</td><td class="l">${hits.length?hits.join('、'):'<span class="muted">なし</span>'}</td></tr>`}).join('');}
+if(S.KESSAN||S.YOTEI){any=true;document.getElementById('kessanp').hidden=false;
+const k=S.KESSAN||[];document.getElementById('kb').innerHTML=k.length?k.map(r=>{const p=pn(r[5]);const w=WSET.has(r[0]);return `<tr class="${w?'watch':''}"><td class="l num">${link(r[0],r[0])}</td><td class="l">${link(r[0],r[1])}${w?'<span class="chip w">★</span>':''}</td><td class="num">${r[3]}</td><td class="num ${p>=0?'up':'down'}">${r[5]}</td><td class="l" style="white-space:normal">${r[6]||''}</td></tr>`}).join(''):'<tr><td class="l" colspan="5">なし</td></tr>';
+const y=S.YOTEI||[];document.getElementById('yb').innerHTML=y.length?y.map(r=>`${link(r[0],r[1])}<span class="muted">（${r[0]}・${r[4]||''}）</span>`).join('、'):'なし';}
+if(any)document.getElementById('extra2').hidden=false;})();
 // charts
 const PX={
 '8306':{c:`__C8306__`,lines:__L8306__},

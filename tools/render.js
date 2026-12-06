@@ -10,6 +10,8 @@
       get('tools/template.html'), get('daily/' + d + '/mid.html'), get('daily/' + d + '/data.txt'), get('daily/' + d + '/meta.json')
     ]);
     const meta = JSON.parse(metaTxt);
+    let watch = '[]';
+    try { watch = JSON.stringify(JSON.parse(await get('watchlist.json')).stocks || []); } catch (e) { /* ウォッチリストは無くてもよい */ }
     const [, mo, da] = d.split('-');
     const rep = {
       '__MID__': mid,
@@ -19,7 +21,8 @@
       '__C8306__': meta.charts['8306'].closes,
       '__C7685__': meta.charts['7685'].closes,
       '__L8306__': JSON.stringify(meta.charts['8306'].lines),
-      '__L7685__': JSON.stringify(meta.charts['7685'].lines)
+      '__L7685__': JSON.stringify(meta.charts['7685'].lines),
+      '__WATCH__': watch
     };
     let t = tpl;
     for (const k in rep) t = t.split(k).join(rep[k]);
